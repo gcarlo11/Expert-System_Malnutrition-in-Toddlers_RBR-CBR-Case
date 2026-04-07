@@ -53,7 +53,6 @@ def rbr_inference(selected_symptoms: list[str]):
     facts = set(selected_symptoms)
     trace = [f"Fakta awal: {', '.join(sorted(facts))}"]
 
-    disease_support = {code: 0 for code in DISEASES.keys()}
     fired_rules = []
     results = []
 
@@ -75,11 +74,9 @@ def rbr_inference(selected_symptoms: list[str]):
     for rule_code, rule in RULES.items():
         disease_code = rule["disease"]
         rule_set = set(rule["symptoms"])
-        overlap = len(rule_set.intersection(set(selected_symptoms)))
-        disease_support[disease_code] = overlap
-        similarity = overlap / len(rule_set) if rule_set else 0.0
+        is_fired = rule_set.issubset(facts)
+        missing_symptoms = sorted(list(rule_set.difference(facts)))
 
-        is_fired = rule_set.issubset(set(selected_symptoms))
         if is_fired:
             fired_fact = f"DIAG_{disease_code}"
             facts.add(fired_fact)
@@ -94,13 +91,12 @@ def rbr_inference(selected_symptoms: list[str]):
                 "disease_code": disease_code,
                 "disease_name": DISEASES[disease_code],
                 "fired": is_fired,
-                "matched_symptoms": overlap,
                 "total_rule_symptoms": len(rule_set),
-                "similarity": similarity,
+                "missing_symptoms": missing_symptoms,
             }
         )
 
-    results.sort(key=lambda x: x["similarity"], reverse=True)
+    results.sort(key=lambda x: x["rule"])
 
     if fired_rules:
         fired_results = [item for item in results if item["fired"]]
@@ -108,30 +104,27 @@ def rbr_inference(selected_symptoms: list[str]):
         diagnosis_reason = (
             "Diagnosa berdasarkan forward chaining: rule lengkap terpenuhi."
         )
-    elif results:
-        diagnosis = results[0]
-        diagnosis_reason = (
-            "Tidak ada rule lengkap yang fired. Diagnosis diambil dari kandidat dengan "
-            "dukungan gejala tertinggi (hasil chaining kandidat)."
-        )
     else:
         diagnosis = None
-        diagnosis_reason = "Data rule kosong."
+        diagnosis_reason = (
+            "Tidak ada diagnosis. Tidak ada rule yang terpenuhi secara lengkap."
+        )
 
     return diagnosis, diagnosis_reason, results, trace, facts
 
 
 def collect_selected_symptoms(prefix: str) -> list[str]:
     selected_codes = []
-    for code, description in SYMPTOMS.items():
-        answer = st.radio(
-            f"{code} - {description}",
-            options=["Tidak", "Ya"],
-            horizontal=True,
-            key=f"{prefix}_{code}",
-        )
-        if answer == "Ya":
-            selected_codes.append(code)
+    cols = st.columns(2)
+    for idx, (code, description) in enumerate(SYMPTOMS.items()):
+        with cols[idx % 2]:
+            checked = st.checkbox(
+                f"{code} - {description}",
+                value=False,
+                key=f"{prefix}_{code}",
+            )
+            if checked:
+                selected_codes.append(code)
     return selected_codes
 
 
@@ -140,11 +133,12 @@ st.title("Sistem Pakar RBR: Deteksi Gejala Gizi Buruk pada Balita")
 st.write(
     "Aplikasi ini mengimplementasikan metode Rule Based Reasoning (RBR) berdasarkan rule pada laporan."
 )
-st.caption("Jawab pertanyaan gejala satu per satu dengan memilih Ya atau Tidak.")
+st.caption("Centang gejala yang dialami balita, lalu klik tombol diagnosa.")
 
 with st.form("rbr_question_form"):
     st.subheader("Pertanyaan Gejala")
     selected = collect_selected_symptoms(prefix="rbr")
+    st.caption(f"Total gejala terpilih: {len(selected)}")
     submit = st.form_submit_button("Proses Diagnosa RBR", type="primary")
 
 if submit:
@@ -159,20 +153,27 @@ if submit:
         if diagnosis:
             st.success(
                 f"Diagnosis utama: {diagnosis['disease_code']} - {diagnosis['disease_name']} "
-                f"(Rule {diagnosis['rule']}, Similarity: {diagnosis['similarity'] * 100:.2f}%)"
+                f"(Rule {diagnosis['rule']})"
             )
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Kode Penyakit", diagnosis["disease_code"])
+            c2.metric("Rule", diagnosis["rule"])
+            c3.metric("Status", "Rule Fired")
+        else:
+            st.error("Tidak ada penyakit yang dapat didiagnosis karena rule tidak terpenuhi penuh.")
 
-        st.subheader("Detail Evaluasi Rule")
+        st.subheader("Ringkasan Evaluasi Rule")
+        summary_rows = []
         for item in all_results:
-            with st.container(border=True):
-                st.write(
-                    f"**{item['rule']}** -> {item['disease_code']} ({item['disease_name']})"
-                )
-                st.write(
-                    f"Match gejala: {item['matched_symptoms']}/{item['total_rule_symptoms']} "
-                    f"| Similarity: {item['similarity'] * 100:.2f}%"
-                )
-                st.write(f"Rule fired: {'Ya' if item['fired'] else 'Tidak'}")
+            summary_rows.append(
+                {
+                    "Rule": item["rule"],
+                    "Penyakit": f"{item['disease_code']} ({item['disease_name']})",
+                    "Fired": "Ya" if item["fired"] else "Tidak",
+                    "Gejala Kurang": ", ".join(item["missing_symptoms"]) if item["missing_symptoms"] else "-",
+                }
+            )
+        st.dataframe(summary_rows, use_container_width=True, hide_index=True)
 
         with st.expander("Jejak Forward Chaining"):
             for step in trace:

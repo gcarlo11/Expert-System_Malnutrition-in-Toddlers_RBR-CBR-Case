@@ -30,8 +30,8 @@ Logika pada aplikasi:
 - Fakta awal diisi dari gejala yang dijawab Ya.
 - Forward chaining dijalankan untuk membentuk fakta kandidat penyakit dari gejala yang aktif.
 - Rule utama R1-R4 akan fired jika semua gejala prasyarat terpenuhi.
-- Jika tidak ada rule utama yang fired, sistem memberi rekomendasi berdasarkan dukungan gejala tertinggi:
-  - similarity = jumlah gejala overlap / jumlah gejala pada rule
+- RBR bersifat strict full-match: tidak ada partial match dan tidak menggunakan similarity.
+- Jika tidak ada rule yang fired penuh, sistem menyatakan tidak ada diagnosis.
 - Aplikasi menampilkan jejak inferensi (trace) forward chaining.
 
 ### 2) CBR (Case Based Reasoning) + Forward Chaining
@@ -92,8 +92,7 @@ Hasil CBR yang diharapkan:
 
 Hasil RBR:
 
-- Tidak ada exact subset match untuk seluruh gejala KB01
-- Similarity tertinggi mengarah ke JP01 sekitar 62.5% (dibulatkan 63% sesuai laporan)
+- Tidak ada diagnosis, karena tidak ada rule yang terpenuhi secara lengkap
 
 ## Catatan
 
