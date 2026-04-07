@@ -129,15 +129,16 @@ def cbr_retrieve(selected_symptoms: list[str]):
 
 def collect_selected_symptoms(prefix: str) -> list[str]:
     selected_codes = []
-    for code, description in SYMPTOMS.items():
-        answer = st.radio(
-            f"{code} - {description}",
-            options=["Tidak", "Ya"],
-            horizontal=True,
-            key=f"{prefix}_{code}",
-        )
-        if answer == "Ya":
-            selected_codes.append(code)
+    cols = st.columns(2)
+    for idx, (code, description) in enumerate(SYMPTOMS.items()):
+        with cols[idx % 2]:
+            checked = st.checkbox(
+                f"{code} - {description}",
+                value=False,
+                key=f"{prefix}_{code}",
+            )
+            if checked:
+                selected_codes.append(code)
     return selected_codes
 
 
@@ -147,11 +148,12 @@ st.write(
     "Aplikasi ini mengimplementasikan metode Case Based Reasoning (CBR) "
     "dengan weighted similarity sesuai laporan."
 )
-st.caption("Jawab pertanyaan gejala satu per satu dengan memilih Ya atau Tidak.")
+st.caption("Centang gejala yang dialami balita, lalu klik tombol diagnosa.")
 
 with st.form("cbr_question_form"):
     st.subheader("Pertanyaan Gejala")
     selected = collect_selected_symptoms(prefix="cbr")
+    st.caption(f"Total gejala terpilih: {len(selected)}")
     submit = st.form_submit_button("Proses Diagnosa CBR", type="primary")
 
 if submit:
@@ -166,24 +168,32 @@ if submit:
                 f"Diagnosis rekomendasi: {best['disease_code']} - {best['disease_name']} "
                 f"(Similarity: {best['similarity'] * 100:.2f}%)"
             )
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Kode Penyakit", best["disease_code"])
+            c2.metric("Penyakit", best["disease_name"])
+            c3.metric("Similarity", f"{best['similarity'] * 100:.2f}%")
 
         st.info(
             "Forward chaining aktif untuk tahap retrieve kandidat. "
             f"Kandidat penyakit teraktivasi: {', '.join(candidates) if candidates else 'Semua penyakit'}"
         )
 
-        st.subheader("Detail Perhitungan Similarity")
+        st.subheader("Ringkasan Perhitungan Similarity")
+        summary_rows = []
         for item in all_results:
-            with st.container(border=True):
-                st.write(f"**{item['disease_code']} - {item['disease_name']}**")
-                st.write(
-                    f"Numerator: {item['numerator']} | Denominator: {item['denominator']} "
-                    f"| Similarity: {item['similarity'] * 100:.2f}%"
-                )
-                matched_text = ", ".join(
-                    [f"{s} ({SYMPTOMS[s]})" for s in item["matched_symptoms"]]
-                )
-                st.write(f"Gejala cocok: {matched_text if matched_text else '-'}")
+            matched_text = ", ".join(
+                [f"{s}" for s in item["matched_symptoms"]]
+            )
+            summary_rows.append(
+                {
+                    "Penyakit": f"{item['disease_code']} ({item['disease_name']})",
+                    "Numerator": item["numerator"],
+                    "Denominator": item["denominator"],
+                    "Similarity": f"{item['similarity'] * 100:.2f}%",
+                    "Gejala Cocok": matched_text if matched_text else "-",
+                }
+            )
+        st.dataframe(summary_rows, use_container_width=True, hide_index=True)
 
         with st.expander("Jejak Forward Chaining"):
             for step in trace:
