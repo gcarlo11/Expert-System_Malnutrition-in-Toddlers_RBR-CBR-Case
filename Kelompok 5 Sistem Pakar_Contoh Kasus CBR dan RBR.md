@@ -1,12 +1,3 @@
-**Sistem Pakar L2 2026**  
-**Kelompok 5**  
-Anggota :
-
-* M. Rasyid Ridho		(09021282328119)  
-* Felix Kurniawan		(09021282328059)  
-* Naila Inas Khairunnisa	(09021282328103)  
-* Putri Qurrota A’Yunin 	(09021182328008)
-
 **SISTEM PAKAR MENDETEKSI GEJALA PENYAKIT GIZI BURUK PADA BALITA**   
 **METODE RBR**
 
